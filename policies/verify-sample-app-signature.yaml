@@ -1,0 +1,32 @@
+# Only admit sample-app pods whose image was signed by this repo's CI on main.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-sample-app-signature
+  annotations:
+    # Check Pods only. If Kyverno also rewrote the Deployment's image to a digest,
+    # Argo CD would see drift and selfHeal would fight Kyverno forever.
+    pod-policies.kyverno.io/autogen-controllers: none
+spec:
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: require-keyless-signature-from-main
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [sample-app]
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/saifeezibrahim/aks-gitops-sample-app*"
+          failureAction: Enforce
+          mutateDigest: true
+          verifyDigest: true
+          required: true
+          attestors:
+            - entries:
+                - keyless:
+                    subject: "https://github.com/saifeezibrahim/aks-gitops-platform/.github/workflows/ci.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev
