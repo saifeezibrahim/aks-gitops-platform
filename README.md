@@ -91,6 +91,42 @@ kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80   # http://loc
 
 Try the GitOps loop: change `replicaCount` in `charts/sample-app/values.yaml`, push, and watch Argo CD apply it. Then `kubectl scale` the deployment by hand and watch self-heal put it back.
 
+## Supply chain security
+
+Every image built on `main` is signed with **cosign keyless signing** (GitHub OIDC to Sigstore, so there is no private key to store or rotate), and an **SPDX SBOM** is attached to the image as a signed attestation. **Kyverno** only admits `sample-app` pods whose image was signed by this repo's `ci.yml` on `main`, and pins each pod to the verified digest.
+
+| Piece | Where |
+|---|---|
+| Sign + SBOM attestation | `.github/workflows/ci.yml`, job `image` |
+| Kyverno install and policy sync | `gitops/apps/kyverno.yaml` (wave 0 and 1, before the app in wave 2) |
+| Policy | `policies/verify-sample-app-signature.yaml` |
+| Checks | `scripts/test-supply-chain.sh <tag>` |
+
+Verify an image by hand:
+
+```bash
+cosign verify \
+  --certificate-identity "https://github.com/saifeezibrahim/aks-gitops-platform/.github/workflows/ci.yml@refs/heads/main" \
+  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+  ghcr.io/saifeezibrahim/aks-gitops-sample-app:<tag>
+```
+
+### Results
+
+| Test | Result |
+|---|---|
+| Signed image from `main` | <!-- fill in after running the test script --> |
+| Unsigned image | |
+| Image outside the policy pattern | |
+| Argo CD stays Synced with the policy on | |
+
+### Trade-offs
+
+- Keyless signing depends on the public Sigstore services (Fulcio, Rekor) and writes a public log entry. An air-gapped or regulated environment would run its own Sigstore or sign with a KMS key.
+- The policy covers one image pattern. Production would apply to all namespaces with an allow-list of trusted registries.
+- The policy matches Pods only (`autogen-controllers: none`), so Kyverno does not rewrite Deployments and fight Argo CD self-heal.
+- If Kyverno is down, its webhook fails closed for matched pods: new sample-app pods can't start until it recovers.
+
 ## Clean up
 
 ```bash
