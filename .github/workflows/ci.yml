@@ -61,6 +61,7 @@ jobs:
     permissions:
       contents: write # to commit the new image tag
       packages: write # to push to GHCR
+      id-token: write # keyless signing: cosign gets a short-lived certificate from Sigstore
     steps:
       - uses: actions/checkout@v6
 
@@ -85,6 +86,32 @@ jobs:
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push "$IMAGE:${{ steps.tag.outputs.tag }}"
+
+      # Sign and attest the digest, never the tag: tags can be moved, digests can't.
+      - name: Get image digest
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: digest
+        run: echo "ref=$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:${{ steps.tag.outputs.tag }}")" >> "$GITHUB_OUTPUT"
+
+      - name: Install cosign
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign image (keyless, GitHub OIDC)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: cosign sign --yes "${{ steps.digest.outputs.ref }}"
+
+      - name: Generate SBOM (SPDX)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ steps.digest.outputs.ref }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+
+      - name: Attach SBOM as a signed attestation
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: cosign attest --yes --type spdxjson --predicate sbom.spdx.json "${{ steps.digest.outputs.ref }}"
 
       # GitOps: CI never touches the cluster. It records the new tag in Git and Argo CD deploys it.
       - name: Update image tag in Helm values
