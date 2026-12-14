@@ -1,0 +1,75 @@
+# SLO: sample-app availability 99.5% over 30 days (error budget 0.5%).
+# SLI: share of failed blackbox probes of /healthz through the Service.
+# Alerts use multi-window, multi-burn-rate rules from the Google SRE Workbook, chapter "Alerting on SLOs".
+# Plain Prometheus rule format: the chart wraps it in a PrometheusRule, and CI checks it with promtool.
+groups:
+  - name: sample-app-slo-sli
+    rules:
+      - record: slo:sli_error:ratio_rate5m
+        expr: 1 - avg_over_time(probe_success{job="sample-app-probe"}[5m])
+        labels:
+          slo: sample-app-availability
+      - record: slo:sli_error:ratio_rate30m
+        expr: 1 - avg_over_time(probe_success{job="sample-app-probe"}[30m])
+        labels:
+          slo: sample-app-availability
+      - record: slo:sli_error:ratio_rate1h
+        expr: 1 - avg_over_time(probe_success{job="sample-app-probe"}[1h])
+        labels:
+          slo: sample-app-availability
+      - record: slo:sli_error:ratio_rate2h
+        expr: 1 - avg_over_time(probe_success{job="sample-app-probe"}[2h])
+        labels:
+          slo: sample-app-availability
+      - record: slo:sli_error:ratio_rate6h
+        expr: 1 - avg_over_time(probe_success{job="sample-app-probe"}[6h])
+        labels:
+          slo: sample-app-availability
+      - record: slo:sli_error:ratio_rate1d
+        expr: 1 - avg_over_time(probe_success{job="sample-app-probe"}[1d])
+        labels:
+          slo: sample-app-availability
+      - record: slo:sli_error:ratio_rate3d
+        expr: 1 - avg_over_time(probe_success{job="sample-app-probe"}[3d])
+        labels:
+          slo: sample-app-availability
+
+  - name: sample-app-slo-alerts
+    rules:
+      # Fast burn: at 14.4x the budget is gone in ~2 days (2% of budget in 1h); at 6x, 5% in 6h. Pages.
+      - alert: SampleAppErrorBudgetBurnFast
+        expr: |
+          (
+            slo:sli_error:ratio_rate1h{slo="sample-app-availability"} > (14.4 * 0.005)
+            and slo:sli_error:ratio_rate5m{slo="sample-app-availability"} > (14.4 * 0.005)
+          )
+          or
+          (
+            slo:sli_error:ratio_rate6h{slo="sample-app-availability"} > (6 * 0.005)
+            and slo:sli_error:ratio_rate30m{slo="sample-app-availability"} > (6 * 0.005)
+          )
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: sample-app is burning its availability error budget fast
+          runbook_url: https://github.com/saifeezibrahim/aks-gitops-platform/blob/main/docs/runbooks/sample-app-availability.md
+
+      # Slow burn: at 3x, 10% of budget in 1 day; at 1x, the budget runs out exactly at 30 days. Opens a ticket.
+      - alert: SampleAppErrorBudgetBurnSlow
+        expr: |
+          (
+            slo:sli_error:ratio_rate1d{slo="sample-app-availability"} > (3 * 0.005)
+            and slo:sli_error:ratio_rate2h{slo="sample-app-availability"} > (3 * 0.005)
+          )
+          or
+          (
+            slo:sli_error:ratio_rate3d{slo="sample-app-availability"} > (1 * 0.005)
+            and slo:sli_error:ratio_rate6h{slo="sample-app-availability"} > (1 * 0.005)
+          )
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: sample-app is burning its availability error budget slowly
+          runbook_url: https://github.com/saifeezibrahim/aks-gitops-platform/blob/main/docs/runbooks/sample-app-availability.md
