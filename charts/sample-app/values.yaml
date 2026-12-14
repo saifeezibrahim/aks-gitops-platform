@@ -11,6 +11,10 @@ resources:
 
 # Filled from Terraform outputs by scripts/render-values.sh (writes values-azure.yaml)
 azure:
+  keyVault:
+    # Mount the Key Vault secret with the Secrets Store CSI driver (AKS).
+    # Set false on clusters without the driver, e.g. kind (see values-kind.yaml).
+    enabled: true
   tenantId: ""
   clientId: ""
   keyVaultName: ""
