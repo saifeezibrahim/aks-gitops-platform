@@ -1,0 +1,21 @@
+{{- if .Values.monitoring.enabled }}
+# Synthetic availability check: blackbox exporter fetches /healthz through the Service every 15s.
+# probe_success{job="sample-app-probe"} feeds the SLO rules in files/slo-rules.yaml.
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: sample-app-healthz
+  labels:
+    {{- include "sample-app.labels" . | nindent 4 }}
+    release: monitoring # matched by kube-prometheus-stack's probe selector
+spec:
+  jobName: sample-app-probe
+  interval: 15s
+  module: http_2xx
+  prober:
+    url: {{ .Values.monitoring.blackboxUrl }}
+  targets:
+    staticConfig:
+      static:
+        - http://sample-app.{{ .Release.Namespace }}.svc/healthz
+{{- end }}

@@ -21,5 +21,7 @@ azure:
   secretName: app-message
 
 monitoring:
-  # Needs the PrometheusRule CRD from kube-prometheus-stack
+  # Needs the PrometheusRule and Probe CRDs from kube-prometheus-stack
   enabled: true
+  # Service of the blackbox exporter (gitops/apps/blackbox.yaml, release "blackbox")
+  blackboxUrl: blackbox-prometheus-blackbox-exporter.monitoring.svc:9115
