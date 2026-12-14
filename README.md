@@ -127,6 +127,51 @@ cosign verify \
 - The policy matches Pods only (`autogen-controllers: none`), so Kyverno does not rewrite Deployments and fight Argo CD self-heal.
 - If Kyverno is down, its webhook fails closed for matched pods: new sample-app pods can't start until it recovers.
 
+## SLOs and alerting
+
+| SLO | Objective | Window | SLI |
+|---|---|---|---|
+| Availability | 99.5% | 30 days | Blackbox probe of `/healthz` through the Service, every 15s |
+
+The error budget is 0.5%, about 216 minutes of full outage per 30 days. Alerts are **multi-window, multi-burn-rate** (Google SRE Workbook, "Alerting on SLOs"), not fixed thresholds:
+
+| Alert | Fires when | Severity | Route |
+|---|---|---|---|
+| `SampleAppErrorBudgetBurnFast` | 1h and 5m error ratio above 14.4× budget, or 6h and 30m above 6× | critical | page |
+| `SampleAppErrorBudgetBurnSlow` | 1d and 2h above 3×, or 3d and 6h above 1× | warning | ticket |
+
+Each alert links to the [runbook](docs/runbooks/sample-app-availability.md). The short window in each pair makes the alert stop soon after the service recovers.
+
+| Piece | Where |
+|---|---|
+| Probe (SLI source) | `charts/sample-app/templates/probe.yaml`, blackbox exporter in `gitops/apps/blackbox.yaml` |
+| Recording and alert rules | `charts/sample-app/files/slo-rules.yaml` |
+| Rule unit tests (promtool, run in CI) | `tests/slo-rules.test.yaml` |
+| Alertmanager routing | `gitops/apps/monitoring.yaml` |
+
+Run it locally on kind:
+
+```bash
+scripts/kind-up.sh
+```
+
+### Staged outage
+
+<!-- Fill in after running it: kubectl -n sample-app scale deploy sample-app --replicas=0, wait ~10 min, scale back to 2. -->
+| | Result |
+|---|---|
+| Page fired after | |
+| Ticket fired after | |
+| Budget used | |
+| Postmortem | |
+
+### Trade-offs
+
+- A synthetic probe is cheap and needs no ingress, but one probe isn't real user traffic. A request-based SLI (success ratio and p95 latency from an ingress or gateway) is the next step.
+- 99.5% is a lab number. In production the objective comes from what users need and from the SLOs of the dependencies.
+- Rules are written by hand rather than generated (for example with Sloth) so each one is easy to read. promtool unit tests in CI prove the alerts fire when they should.
+- On AKS, Argo CD self-heal undoes a manual `kubectl scale`, so stage outages through Git instead.
+
 ## Clean up
 
 ```bash
