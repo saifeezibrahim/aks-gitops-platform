@@ -1,0 +1,4 @@
+# Local cluster (kind): no Azure, no Secrets Store CSI driver.
+azure:
+  keyVault:
+    enabled: false

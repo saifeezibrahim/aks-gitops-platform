@@ -1,0 +1,45 @@
+# promtool unit tests for the SLO alerts. Run: promtool test rules tests/slo-rules.test.yaml
+rule_files:
+  - ../charts/sample-app/files/slo-rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # Healthy for 2 hours, then fully down for 1 hour (probe_success = 0).
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="sample-app-probe"}'
+        values: '1x120 0x60'
+
+    alert_rule_test:
+      # Before the outage: nothing fires.
+      - eval_time: 120m
+        alertname: SampleAppErrorBudgetBurnFast
+        exp_alerts: []
+      - eval_time: 120m
+        alertname: SampleAppErrorBudgetBurnSlow
+        exp_alerts: []
+
+      # 15 minutes into the outage: the page has fired.
+      - eval_time: 135m
+        alertname: SampleAppErrorBudgetBurnFast
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: sample-app-probe
+              slo: sample-app-availability
+            exp_annotations:
+              summary: sample-app is burning its availability error budget fast
+              runbook_url: https://github.com/saifeezibrahim/aks-gitops-platform/blob/main/docs/runbooks/sample-app-availability.md
+
+      # 30 minutes in: the ticket has fired too (its "for" is 15m).
+      - eval_time: 150m
+        alertname: SampleAppErrorBudgetBurnSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: sample-app-probe
+              slo: sample-app-availability
+            exp_annotations:
+              summary: sample-app is burning its availability error budget slowly
+              runbook_url: https://github.com/saifeezibrahim/aks-gitops-platform/blob/main/docs/runbooks/sample-app-availability.md

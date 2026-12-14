@@ -28,7 +28,9 @@ jobs:
 
       - uses: azure/setup-helm@v4
       - name: helm lint
-        run: helm lint charts/sample-app -f charts/sample-app/values-azure.yaml
+        run: |
+          helm lint charts/sample-app -f charts/sample-app/values-azure.yaml
+          helm lint charts/sample-app -f charts/sample-app/values-kind.yaml
 
       - name: Trivy misconfiguration scan (Terraform + Helm)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, pinned by SHA
@@ -37,6 +39,18 @@ jobs:
           scan-ref: .
           severity: HIGH,CRITICAL
           exit-code: "1"
+
+  slo:
+    name: SLO rules check and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: promtool check and test
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w --entrypoint promtool prom/prometheus:v3.17.0 \
+            check rules charts/sample-app/files/slo-rules.yaml
+          docker run --rm -v "$PWD:/w" -w /w/tests --entrypoint promtool prom/prometheus:v3.17.0 \
+            test rules slo-rules.test.yaml
 
   sonar:
     name: SonarQube code analysis

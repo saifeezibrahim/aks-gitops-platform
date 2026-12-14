@@ -1,0 +1,12 @@
+{{- if .Values.monitoring.enabled }}
+# Rules live in files/slo-rules.yaml so CI can test them with promtool (tests/slo-rules.test.yaml).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: sample-app-slo
+  labels:
+    {{- include "sample-app.labels" . | nindent 4 }}
+    release: monitoring # matched by kube-prometheus-stack's rule selector
+spec:
+  {{- .Files.Get "files/slo-rules.yaml" | nindent 2 }}
+{{- end }}

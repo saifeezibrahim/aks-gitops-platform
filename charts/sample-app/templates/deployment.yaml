@@ -13,7 +13,9 @@ spec:
     metadata:
       labels:
         {{- include "sample-app.selector" . | nindent 8 }}
+        {{- if .Values.azure.keyVault.enabled }}
         azure.workload.identity/use: "true"
+        {{- end }}
     spec:
       serviceAccountName: sample-app
       securityContext:
@@ -44,15 +46,19 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- if .Values.azure.keyVault.enabled }}
             - name: kv-secrets
               mountPath: /mnt/secrets
               readOnly: true
+            {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- if .Values.azure.keyVault.enabled }}
         - name: kv-secrets
           csi:
             driver: secrets-store.csi.k8s.io
             readOnly: true
             volumeAttributes:
               secretProviderClass: sample-app-kv
+        {{- end }}
