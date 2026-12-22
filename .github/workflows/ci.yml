@@ -92,7 +92,6 @@ jobs:
           image-ref: ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          trivyignores: .trivyignore
           exit-code: "1"
 
       - name: Push to GHCR
