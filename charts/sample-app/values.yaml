@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/saifeezibrahim/aks-gitops-sample-app
-  tag: "bca98cf" # CI replaces this with the commit SHA
+  tag: "9dbe2de" # CI replaces this with the commit SHA
   pullPolicy: IfNotPresent
 
 replicaCount: 2
