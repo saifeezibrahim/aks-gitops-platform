@@ -26,6 +26,8 @@ status:
 
 lint:
 	$(TF) fmt -check -recursive
+	$(TF) test
+	cd terraform && tflint --init && tflint
 	helm lint charts/sample-app -f charts/sample-app/values-azure.yaml
 	helm lint charts/sample-app -f charts/sample-app/values-kind.yaml
 	docker run --rm -v "$$PWD:/w" -w /w/tests --entrypoint promtool prom/prometheus:v3.17.0 test rules slo-rules.test.yaml
