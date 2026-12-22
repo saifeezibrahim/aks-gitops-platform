@@ -25,6 +25,19 @@ jobs:
         run: |
           terraform -chdir=terraform init -backend=false -input=false
           terraform -chdir=terraform validate
+      - name: terraform test (mocked provider, no Azure needed)
+        run: terraform -chdir=terraform test
+
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: v0.66.0
+      - name: tflint
+        working-directory: terraform
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # avoids API rate limits when downloading the ruleset
+        run: |
+          tflint --init
+          tflint --format compact
 
       - uses: azure/setup-helm@v4
       - name: helm lint
