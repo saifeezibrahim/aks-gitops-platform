@@ -172,6 +172,26 @@ scripts/kind-up.sh
 - Rules are written by hand rather than generated (for example with Sloth) so each one is easy to read. promtool unit tests in CI prove the alerts fire when they should.
 - On AKS, Argo CD self-heal undoes a manual `kubectl scale`, so stage outages through Git instead.
 
+## Terraform tests and guardrails
+
+The Terraform is tested on every pull request **without an Azure account**: `terraform test` runs plan-only tests against a mocked `azurerm` provider, so it costs nothing and needs no credentials in CI.
+
+| Check | What it proves |
+|---|---|
+| `terraform/tests/plan.tftest.hcl` → `security_baseline` | API server limited to `admin_ip_cidrs`, Workload Identity and RBAC on, Calico network policy, Key Vault deny-by-default with RBAC, app identity read-only and trusted only for the sample-app service account |
+| `rejects_*` runs | Bad input fails at plan time: invalid prefix, IP without a mask, `0.0.0.0/0`, empty admin list, too many nodes |
+| `tflint` with the azurerm ruleset | Provider-specific mistakes (invalid SKUs, deprecated arguments) and Terraform style rules |
+
+Run locally:
+
+```bash
+terraform -chdir=terraform init -backend=false
+terraform -chdir=terraform test
+cd terraform && tflint --init && tflint
+```
+
+**Why mock the provider:** a plan against real Azure needs credentials in CI and still doesn't prove much more for these checks, which are about what the configuration asks for. What mocks can't catch, such as quota limits, region availability or Azure Policy denials, only shows up in a real `apply`.
+
 ## Clean up
 
 ```bash
